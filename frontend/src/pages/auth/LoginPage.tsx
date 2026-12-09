@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { systemAPI } from '../../services/api';
 import { AlertBanner } from '../../components/common/AlertBanner';
 import { DciLogo } from '../../components/common/DciLogo';
 
@@ -19,6 +20,11 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Pre-warm backend on mount (helps wake up Render free-tier instances before form submit)
+  useEffect(() => {
+    systemAPI.getHealth().catch(() => {});
+  }, []);
 
   const {
     register,

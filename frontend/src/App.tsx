@@ -1,24 +1,27 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
-import { DashboardPage } from './pages/dashboard/DashboardPage';
-import { CandidateListPage } from './pages/candidates/CandidateListPage';
-import { CandidateRegistrationForm } from './pages/candidates/CandidateRegistrationForm';
-import { JobListPage } from './pages/jobs/JobListPage';
-import { JobCreateForm } from './pages/jobs/JobCreateForm';
-import { ApplicationListPage } from './pages/applications/ApplicationListPage';
-import { ResumeManagementPage } from './pages/resumes/ResumeManagementPage';
-import { AIAssistantPage } from './pages/ai/AIAssistantPage';
-import { EthicalGuardPage } from './pages/ethical/EthicalGuardPage';
-import { SettingsPage } from './pages/settings/SettingsPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { CareersHomePage } from './pages/careers/CareersHomePage';
-import { PublicJobDetailPage } from './pages/careers/PublicJobDetailPage';
-import { PublicJobApplyPage } from './pages/careers/PublicJobApplyPage';
+
+// Lazy-loaded route pages for optimal bundle splitting
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const CandidateListPage = lazy(() => import('./pages/candidates/CandidateListPage').then((m) => ({ default: m.CandidateListPage })));
+const CandidateRegistrationForm = lazy(() => import('./pages/candidates/CandidateRegistrationForm').then((m) => ({ default: m.CandidateRegistrationForm })));
+const JobListPage = lazy(() => import('./pages/jobs/JobListPage').then((m) => ({ default: m.JobListPage })));
+const JobCreateForm = lazy(() => import('./pages/jobs/JobCreateForm').then((m) => ({ default: m.JobCreateForm })));
+const ApplicationListPage = lazy(() => import('./pages/applications/ApplicationListPage').then((m) => ({ default: m.ApplicationListPage })));
+const ResumeManagementPage = lazy(() => import('./pages/resumes/ResumeManagementPage').then((m) => ({ default: m.ResumeManagementPage })));
+const AIAssistantPage = lazy(() => import('./pages/ai/AIAssistantPage').then((m) => ({ default: m.AIAssistantPage })));
+const EthicalGuardPage = lazy(() => import('./pages/ethical/EthicalGuardPage').then((m) => ({ default: m.EthicalGuardPage })));
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const CareersHomePage = lazy(() => import('./pages/careers/CareersHomePage').then((m) => ({ default: m.CareersHomePage })));
+const PublicJobDetailPage = lazy(() => import('./pages/careers/PublicJobDetailPage').then((m) => ({ default: m.PublicJobDetailPage })));
+const PublicJobApplyPage = lazy(() => import('./pages/careers/PublicJobApplyPage').then((m) => ({ default: m.PublicJobApplyPage })));
 
 const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -40,7 +43,8 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50"><LoadingSpinner /></div>}>
+          <Routes>
           {/* ========================================================= */}
           {/* 1. PUBLIC CAREERS WEBSITE ROUTES (No Login Required)      */}
           {/* ========================================================= */}
@@ -162,7 +166,8 @@ export function App() {
 
           {/* Catch-all redirect to public careers website */}
           <Route path="*" element={<Navigate to="/careers" replace />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

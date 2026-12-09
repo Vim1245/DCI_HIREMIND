@@ -46,7 +46,7 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 65000, // Allow up to 65s for Render free-tier cold starts
 });
 
 // Interceptor to attach Supabase JWT token from localStorage
