@@ -186,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               <span>Public Access</span>
             </div>
             <a
-              href="/careers"
+              href="/"
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800/60 hover:text-blue-300 transition-all"

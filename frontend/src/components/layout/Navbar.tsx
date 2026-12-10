@@ -91,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
 
           {/* Public Careers Link */}
           <Link
-            to="/careers"
+            to="/"
             target="_blank"
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-blue-500/30 text-xs text-blue-400 hover:text-white transition-colors"
           >
