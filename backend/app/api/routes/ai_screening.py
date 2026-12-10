@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.auth import AuthenticatedUser, require_recruiter
+from app.core.auth import SupabaseUser, require_roles
 from app.database.session import get_db
 from app.models.application import Application
 from app.models.job import Job
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/ai-screening", tags=["AI Resume Screening"])
 
 @router.get("/summary", summary="Get job-wise AI screening summary")
 async def get_screening_summary(
-    current_user: AuthenticatedUser = Depends(require_recruiter),
+    current_user: SupabaseUser = Depends(require_roles(["Admin", "Recruiter"])),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """
@@ -101,7 +101,7 @@ async def get_screening_results(
     stage: Optional[str] = Query(None, description="Filter by application stage (SHORTLISTED, AI_RECOMMENDED, NEEDS_REVIEW, NOT_RECOMMENDED)"),
     screening_status: Optional[str] = Query(None, description="Filter by screening status (PENDING, COMPLETED, FAILED)"),
     search: Optional[str] = Query(None, description="Search candidate name or email"),
-    current_user: AuthenticatedUser = Depends(require_recruiter),
+    current_user: SupabaseUser = Depends(require_roles(["Admin", "Recruiter"])),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """
@@ -191,7 +191,7 @@ async def get_screening_results(
 async def trigger_single_screening(
     application_id: int,
     force: bool = Query(True, description="Re-run even if already screened"),
-    current_user: AuthenticatedUser = Depends(require_recruiter),
+    current_user: SupabaseUser = Depends(require_roles(["Admin", "Recruiter"])),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Synchronously screens a single application and returns the updated score & report."""
@@ -207,7 +207,7 @@ async def trigger_job_batch_screening(
     job_id: int,
     background_tasks: BackgroundTasks,
     force: bool = Query(False, description="Re-screen all applications including completed ones"),
-    current_user: AuthenticatedUser = Depends(require_recruiter),
+    current_user: SupabaseUser = Depends(require_roles(["Admin", "Recruiter"])),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Queues background AI screening for all matching applications in a job."""
@@ -236,7 +236,7 @@ async def trigger_job_batch_screening(
 async def trigger_all_pending_screening(
     background_tasks: BackgroundTasks,
     retry_failed: bool = Query(False, description="Also retry applications with FAILED status"),
-    current_user: AuthenticatedUser = Depends(require_recruiter),
+    current_user: SupabaseUser = Depends(require_roles(["Admin", "Recruiter"])),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Queues background AI screening for all unscreened (or failed) applications."""
