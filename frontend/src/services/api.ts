@@ -605,6 +605,7 @@ export const aiScreeningAPI = {
     job_id?: number;
     recommendation?: string;
     stage?: string;
+    screening_status?: string;
     search?: string;
   }): Promise<{ total: number; items: any[] }> => {
     const response = await apiClient.get('/api/ai-screening/results', { params });

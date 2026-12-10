@@ -101,7 +101,8 @@ export const AIScreeningPage: React.FC = () => {
         aiScreeningAPI.getResults({
           job_id: selectedJobId !== 'ALL' ? Number(selectedJobId) : undefined,
           recommendation: selectedTier !== 'ALL' ? selectedTier : undefined,
-          stage: selectedStage !== 'ALL' ? selectedStage : undefined,
+          stage: selectedStage !== 'ALL' && selectedStage !== 'PENDING' ? selectedStage : undefined,
+          screening_status: selectedStage === 'PENDING' ? 'PENDING' : undefined,
           search: searchQuery.trim() || undefined,
         }),
       ]);
@@ -155,7 +156,8 @@ export const AIScreeningPage: React.FC = () => {
 
           const filtered = mapped.filter((m) => {
             if (selectedJobId !== 'ALL' && m.job_id !== Number(selectedJobId)) return false;
-            if (selectedStage !== 'ALL' && m.stage !== selectedStage) return false;
+            if (selectedStage === 'PENDING' && m.screening_status !== 'PENDING') return false;
+            if (selectedStage !== 'ALL' && selectedStage !== 'PENDING' && m.stage !== selectedStage) return false;
             if (searchQuery.trim()) {
               const q = searchQuery.trim().toLowerCase();
               if (!m.candidate_name.toLowerCase().includes(q) && !m.candidate_email.toLowerCase().includes(q) && !m.job_title.toLowerCase().includes(q)) return false;
@@ -366,6 +368,7 @@ export const AIScreeningPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2">
         {[
           { key: 'ALL', label: 'All Candidates' },
+          { key: 'PENDING', label: 'Pending' },
           { key: 'SHORTLISTED', label: 'AI Shortlisted' },
           { key: 'AI_RECOMMENDED', label: 'AI Recommended' },
           { key: 'NEEDS_REVIEW', label: 'Needs Review' },

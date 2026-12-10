@@ -99,6 +99,7 @@ async def get_screening_results(
     job_id: Optional[int] = Query(None, description="Filter by job ID"),
     recommendation: Optional[str] = Query(None, description="Filter by AI recommendation tier"),
     stage: Optional[str] = Query(None, description="Filter by application stage (SHORTLISTED, AI_RECOMMENDED, NEEDS_REVIEW, NOT_RECOMMENDED)"),
+    screening_status: Optional[str] = Query(None, description="Filter by screening status (PENDING, COMPLETED, FAILED)"),
     search: Optional[str] = Query(None, description="Search candidate name or email"),
     current_user: AuthenticatedUser = Depends(require_recruiter),
     db: Session = Depends(get_db),
@@ -136,7 +137,11 @@ async def get_screening_results(
                 continue
 
         gap = app.skill_gap_analysis or {}
-        screening_status = gap.get("screening_status") or ("COMPLETED" if app.match_score is not None else "PENDING")
+        app_screening_status = gap.get("screening_status") or ("COMPLETED" if app.match_score is not None else "PENDING")
+
+        if screening_status and screening_status != "ALL":
+            if app_screening_status.upper() != screening_status.upper():
+                continue
 
         latest_resume = (
             db.query(ResumeAnalysis)
@@ -160,7 +165,7 @@ async def get_screening_results(
             "human_decision": app.human_decision,
             "match_score": app.match_score,
             "ai_recommendation": app.ai_recommendation,
-            "screening_status": screening_status,
+            "screening_status": app_screening_status,
             "previous_job_title": gap.get("previous_job_title", ""),
             "matching_skills": gap.get("matching_skills", []),
             "transferable_skills": gap.get("transferable_skills", []),
