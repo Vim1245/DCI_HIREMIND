@@ -49,8 +49,11 @@ interface ScreeningItem {
   match_score: number | null;
   ai_recommendation?: string;
   screening_status: string;
+  previous_job_title?: string;
   matching_skills: string[];
+  transferable_skills?: string[];
   missing_skills: string[];
+  responsibility_compatibility?: string;
   skills_analysis: string;
   experience_analysis: string;
   education_analysis: string;
@@ -474,6 +477,11 @@ export const AIScreeningPage: React.FC = () => {
                   <div className="text-base font-bold text-slate-900 mt-0.5">
                     {activeReport.ai_recommendation || 'Pending Evaluation'}
                   </div>
+                  {activeReport.previous_job_title && (
+                    <div className="text-xs text-slate-600 mt-1">
+                      Previous Role: <strong className="text-slate-800">{activeReport.previous_job_title}</strong>
+                    </div>
+                  )}
                   <p className="text-xs text-slate-600 mt-1">{activeReport.reason_for_recommendation}</p>
                 </div>
                 <div className="shrink-0 text-center px-5 py-3 rounded-xl bg-white border border-slate-200 shadow-xs">
@@ -483,6 +491,27 @@ export const AIScreeningPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Transferable Skills & Responsibility Compatibility */}
+              {((activeReport.transferable_skills && activeReport.transferable_skills.length > 0) || activeReport.responsibility_compatibility) && (
+                <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/40 space-y-2">
+                  <h3 className="text-xs font-bold uppercase text-blue-700">
+                    Transferable Skills &amp; Role Compatibility
+                  </h3>
+                  {activeReport.responsibility_compatibility && (
+                    <p className="text-xs text-slate-700">{activeReport.responsibility_compatibility}</p>
+                  )}
+                  {activeReport.transferable_skills && activeReport.transferable_skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeReport.transferable_skills.map((s, i) => (
+                        <span key={i} className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Skills & Gaps */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

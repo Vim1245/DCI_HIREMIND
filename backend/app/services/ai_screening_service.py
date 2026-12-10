@@ -82,15 +82,48 @@ def extract_text_from_bytes(file_bytes: bytes, file_ext: str) -> str:
         return ""
 
 
+RELATED_ROLE_CLUSTERS: List[List[str]] = [
+    ["corporate trainer", "python trainer", "technical trainer", "ai trainer", "instructor", "lecturer", "faculty", "mentor", "coach", "training"],
+    ["python developer", "software developer", "backend developer", "full stack developer", "ai engineer", "machine learning engineer"],
+    ["hr executive", "hr assistant", "hr generalist", "talent acquisition", "recruiter", "people operations"],
+    ["video creator", "video editor", "content creator", "motion graphics", "videographer", "youtube"],
+]
+
+TRANSFERABLE_KEYWORDS: Dict[str, List[str]] = {
+    "training": ["teaching", "training", "mentoring", "coaching", "workshop", "curriculum", "session", "learner", "student", "facilitation", "presentation", "communication"],
+    "software": ["python", "java", "javascript", "react", "fastapi", "sql", "api", "git", "docker", "testing", "architecture"],
+    "hr": ["recruitment", "onboarding", "interviewing", "payroll", "employee", "compliance", "hrms", "screening"],
+    "video": ["premiere", "davinci", "after effects", "editing", "youtube", "reels", "storytelling", "ai video", "capcut"],
+}
+
+
+def _extract_transferable_skills(job: Job, resume_text: str, candidate: Candidate) -> List[str]:
+    """Identify transferable skills in the resume relevant to the target job's domain."""
+    job_blob = f"{job.title} {job.description or ''} {job.requirements or ''}".lower()
+    haystack = f"{resume_text} {' '.join(candidate.skills or [])}".lower()
+    found: List[str] = []
+    for domain, keywords in TRANSFERABLE_KEYWORDS.items():
+        if any(k in job_blob for k in keywords) or domain in job_blob:
+            for kw in keywords:
+                if kw in haystack and kw.title() not in found:
+                    found.append(kw.title())
+    return found[:8]
+
+
 def _deterministic_fallback_screen(
     job: Job,
     candidate: Candidate,
     resume_text: str,
 ) -> Dict[str, Any]:
     """
-    Explainable keyword & qualification-based screening fallback when OpenAI
-    is unavailable or rate-limited. Evaluates strictly against job-specific
-    required_skills, description, and experience_level.
+    Structured 6-factor weighted screening fallback when OpenAI is unavailable:
+    - Required Skills Match: 30%
+    - Relevant Work Experience: 25%
+    - Job Responsibilities Match: 20%
+    - Education & Qualifications: 10%
+    - Communication & Soft Skills: 10%
+    - Certifications & Projects: 5%
+    Recognizes related roles & transferable skills (e.g., Python Trainer -> Corporate Trainer).
     """
     required_skills: List[str] = list(job.required_skills or [])
     candidate_skills: List[str] = list(candidate.skills or [])
@@ -104,7 +137,9 @@ def _deterministic_fallback_screen(
         else:
             missing.append(skill)
 
-    # Also extract keywords from job title & description if required_skills is sparse
+    transferable = _extract_transferable_skills(job, resume_text, candidate)
+
+    # 1. Required Skills Match (30%)
     if required_skills:
         skill_ratio = len(matching) / len(required_skills)
     else:
@@ -115,30 +150,60 @@ def _deterministic_fallback_screen(
         }
         overlap = [w for w in desc_words if w in haystack]
         skill_ratio = min(1.0, len(overlap) / max(1, min(10, len(desc_words))))
+    skills_pts = skill_ratio * 30.0
 
+    # 2. Relevant Work Experience + Related Role Recognition (25%)
     exp_years = candidate.years_of_experience or 0.0
-    exp_bonus = min(20.0, exp_years * 3.0)
-    score = round(min(98.0, max(15.0, skill_ratio * 75.0 + exp_bonus)), 1)
+    role_cluster_bonus = 0.0
+    job_title_l = (job.title or "").lower()
+    for cluster in RELATED_ROLE_CLUSTERS:
+        if any(c in job_title_l for c in cluster) and any(c in haystack for c in cluster):
+            role_cluster_bonus = 8.0
+            break
+    exp_pts = min(25.0, min(17.0, exp_years * 3.5) + role_cluster_bonus)
+
+    # 3. Job Responsibilities Match via transferable skills (20%)
+    resp_pts = min(20.0, len(transferable) * 3.5)
+
+    # 4. Education & Qualifications (10%)
+    edu_pts = 8.0 if (candidate.education_level and candidate.education_level.strip()) else 4.0
+
+    # 5. Communication & Soft Skills (10%)
+    soft_kws = ["communication", "presentation", "leadership", "team", "mentoring", "teaching", "facilitation"]
+    soft_hits = sum(1 for k in soft_kws if k in haystack)
+    soft_pts = min(10.0, 4.0 + soft_hits * 2.0)
+
+    # 6. Certifications & Projects (5%)
+    proj_pts = 5.0 if ("project" in haystack or "certif" in haystack) else 2.0
+
+    score = round(min(98.0, max(15.0, skills_pts + exp_pts + resp_pts + edu_pts + soft_pts + proj_pts)), 1)
     recommendation = classify_match_score(score)
 
     return {
         "match_score": score,
         "ai_recommendation": recommendation,
+        "previous_job_title": "Detected in resume" if role_cluster_bonus > 0 else "Not explicitly stated",
         "matching_skills": matching,
+        "transferable_skills": transferable,
         "missing_skills": missing,
-        "skills_analysis": (
-            f"Matched {len(matching)} of {len(required_skills)} required skills for '{job.title}'."
-            if required_skills
-            else f"Evaluated candidate profile and resume text against '{job.title}'."
+        "responsibility_compatibility": (
+            f"Candidate demonstrates transferable domain experience ({', '.join(transferable[:4])}) relevant to '{job.title}'."
+            if transferable
+            else f"Evaluated against '{job.title}' responsibilities."
         ),
-        "experience_analysis": f"Candidate reports {exp_years} years of relevant experience.",
+        "skills_analysis": (
+            f"Matched {len(matching)}/{len(required_skills)} required skills and {len(transferable)} transferable skills for '{job.title}'."
+            if required_skills
+            else f"Identified {len(transferable)} transferable skills relevant to '{job.title}'."
+        ),
+        "experience_analysis": f"Candidate reports {exp_years} years of experience.",
         "education_analysis": f"Education level: {candidate.education_level or 'Not specified'}.",
         "relevant_projects": [],
-        "strengths": [f"Proficient in {s}" for s in matching[:5]] or ["Submitted complete application"],
-        "missing_requirements": [f"Missing or unverified: {s}" for s in missing[:5]],
+        "strengths": [f"Proficient in {s}" for s in (matching + transferable)[:5]] or ["Submitted complete application"],
+        "missing_requirements": [f"Verify or missing: {s}" for s in missing[:5]],
         "reason_for_recommendation": (
-            f"Scored {score}/100 against '{job.title}' based on skill alignment "
-            f"({len(matching)}/{len(required_skills)} skills) and {exp_years} yrs experience."
+            f"Scored {score}/100 against '{job.title}' using semantic role & transferable-skill matching "
+            f"({len(matching)} direct skills, {len(transferable)} transferable skills, {exp_years} yrs experience)."
         ),
     }
 
@@ -158,8 +223,20 @@ def _ai_evaluate_resume(
 
     prompt = f"""
 You are an Ethical Enterprise AI Recruitment Screener for DCI HireMind.
-Evaluate the candidate's resume STRICTLY against the following specific job vacancy.
+Evaluate the candidate's resume semantically against the following specific job vacancy.
 NEVER use sensitive personal attributes (gender, age, religion, caste, nationality, photo) in scoring.
+
+CRITICAL SEMANTIC MATCHING RULES:
+1. Do NOT penalize a candidate solely because their previous job title differs from the posted job title.
+2. Recognize related roles and transferable experience (e.g., 'Python Trainer' applying for 'Corporate Trainer' has relevant teaching, technical explanation, session delivery, and learner-mentoring experience; 'Software Developer' applying for 'Technical Trainer' has strong technical background; 'Video Editor' applying for 'Video Creator' has relevant production skills).
+3. Do NOT invent or assume experience not stated in the resume (e.g., do not claim corporate employee training experience if only student/classroom training is mentioned—instead note it as 'needs verification').
+4. Score using this structured rubric:
+   - Required Skills Match: 30%
+   - Relevant Work Experience (including related/transferable roles): 25%
+   - Job Responsibilities Match: 20%
+   - Education & Qualifications: 10%
+   - Communication & Soft Skills: 10%
+   - Certifications & Projects: 5%
 
 === TARGET JOB VACANCY ===
 Job Title: {job.title}
@@ -181,14 +258,17 @@ Resume Text:
 Return ONLY a valid JSON object with these exact keys:
 {{
   "match_score": <number 0-100>,
+  "previous_job_title": "<most recent/relevant job title found in resume>",
   "matching_skills": [<list of matching skills from job requirements>],
-  "missing_skills": [<list of required skills missing from resume>],
+  "transferable_skills": [<list of relevant transferable skills, e.g. Technical Training, Session Delivery>],
+  "missing_skills": [<list of required skills missing or unverified in resume>],
+  "responsibility_compatibility": "<1-2 sentence explanation of how their actual responsibilities relate to this role>",
   "skills_analysis": "<concise 1-2 sentence analysis of technical/role skills>",
   "experience_analysis": "<concise 1-2 sentence analysis of work experience>",
   "education_analysis": "<concise 1-2 sentence analysis of education & certifications>",
   "relevant_projects": [<list of up to 3 relevant projects/achievements from resume>],
   "strengths": [<list of up to 4 key strengths for this specific role>],
-  "missing_requirements": [<list of up to 4 gaps or missing requirements>],
+  "missing_requirements": [<list of up to 4 gaps or items needing recruiter verification>],
   "reason_for_recommendation": "<clear, explainable 2-sentence rationale for the score>"
 }}
 """
@@ -281,8 +361,11 @@ def screen_application_by_id(
         application.skill_gap_analysis = {
             "screening_status": "COMPLETED",
             "screened_at": datetime.now(timezone.utc).isoformat(),
+            "previous_job_title": result.get("previous_job_title", ""),
             "matching_skills": result.get("matching_skills", []),
+            "transferable_skills": result.get("transferable_skills", []),
             "missing_skills": result.get("missing_skills", []),
+            "responsibility_compatibility": result.get("responsibility_compatibility", ""),
             "skills_analysis": result.get("skills_analysis", ""),
             "experience_analysis": result.get("experience_analysis", ""),
             "education_analysis": result.get("education_analysis", ""),
