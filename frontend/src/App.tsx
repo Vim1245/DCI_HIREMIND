@@ -15,6 +15,7 @@ const JobCreateForm = lazy(() => import('./pages/jobs/JobCreateForm').then((m) =
 const ApplicationListPage = lazy(() => import('./pages/applications/ApplicationListPage').then((m) => ({ default: m.ApplicationListPage })));
 const ResumeManagementPage = lazy(() => import('./pages/resumes/ResumeManagementPage').then((m) => ({ default: m.ResumeManagementPage })));
 const AIAssistantPage = lazy(() => import('./pages/ai/AIAssistantPage').then((m) => ({ default: m.AIAssistantPage })));
+const AIScreeningPage = lazy(() => import('./pages/ai/AIScreeningPage').then((m) => ({ default: m.AIScreeningPage })));
 const EthicalGuardPage = lazy(() => import('./pages/ethical/EthicalGuardPage').then((m) => ({ default: m.EthicalGuardPage })));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -129,6 +130,16 @@ export function App() {
               <ProtectedRoute>
                 <AppLayout>
                   <ResumeManagementPage />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ai-screening"
+            element={
+              <ProtectedRoute>
+                <AppLayout>
+                  <AIScreeningPage />
                 </AppLayout>
               </ProtectedRoute>
             }

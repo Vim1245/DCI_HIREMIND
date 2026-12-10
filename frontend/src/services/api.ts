@@ -570,3 +570,57 @@ export const hrPortalAPI = {
     return response.data;
   },
 };
+
+// ============================================================================
+// Automated AI Resume Screening API
+// ============================================================================
+export const aiScreeningAPI = {
+  getSummary: async (): Promise<{
+    totals: {
+      total_applications: number;
+      screening_completed: number;
+      screening_pending: number;
+      strong_matches: number;
+      good_matches: number;
+      needs_review: number;
+    };
+    jobs: Array<{
+      job_id: number;
+      job_title: string;
+      department?: string;
+      status: string;
+      total_applications: number;
+      screening_completed: number;
+      screening_pending: number;
+      strong_matches: number;
+      good_matches: number;
+      needs_review: number;
+    }>;
+  }> => {
+    const response = await apiClient.get('/api/ai-screening/summary');
+    return response.data;
+  },
+
+  getResults: async (params?: {
+    job_id?: number;
+    recommendation?: string;
+    search?: string;
+  }): Promise<{ total: number; items: any[] }> => {
+    const response = await apiClient.get('/api/ai-screening/results', { params });
+    return response.data;
+  },
+
+  screenApplication: async (applicationId: number, force = true) => {
+    const response = await apiClient.post(`/api/ai-screening/screen/${applicationId}`, null, {
+      params: { force },
+    });
+    return response.data;
+  },
+
+  screenJobBatch: async (jobId: number, force = false) => {
+    const response = await apiClient.post(`/api/ai-screening/screen-job/${jobId}`, null, {
+      params: { force },
+    });
+    return response.data;
+  },
+};

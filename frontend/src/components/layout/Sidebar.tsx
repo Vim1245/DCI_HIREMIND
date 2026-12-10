@@ -64,6 +64,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
   const intelligenceNavItems = [
     {
+      to: '/ai-screening',
+      label: 'AI Resume Screening',
+      icon: Sparkles,
+      highlight: true,
+    },
+    {
       to: '/ai-assistant',
       label: 'AI Recruitment Assistant',
       icon: Bot,

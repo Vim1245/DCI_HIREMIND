@@ -328,7 +328,7 @@ async def api_health_ai() -> Dict[str, Any]:
 
 
 # Mount API Routers
-from app.api.routes import candidates, jobs, applications, resumes, ai, public_careers, hr_portal
+from app.api.routes import candidates, jobs, applications, resumes, ai, public_careers, hr_portal, ai_screening
 
 api_direct = FastAPI().router
 api_direct.include_router(candidates.router, prefix="/api/candidates", tags=["Candidates"])
@@ -340,5 +340,6 @@ api_direct.include_router(ai.router, prefix="/api/ai", tags=["AI Intelligence"])
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(public_careers.router)
 app.include_router(hr_portal.router)
+app.include_router(ai_screening.router)
 app.include_router(api_direct)
 app.include_router(api_router)

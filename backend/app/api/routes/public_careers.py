@@ -11,7 +11,7 @@ import uuid
 from typing import Annotated, Any, Dict, List, Optional
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -22,6 +22,7 @@ from app.models.candidate import Candidate
 from app.models.application import Application
 from app.models.resume_analysis import ResumeAnalysis
 from app.services.supabase_storage import storage_service
+from app.services.ai_screening_service import screen_application_by_id, extract_text_from_bytes
 
 logger = logging.getLogger("dci_hiremind.public_careers")
 router = APIRouter(prefix="/api/public", tags=["Public Careers"])
@@ -236,6 +237,7 @@ async def submit_public_application(
     linkedin_url: Optional[str] = Form(None),
     portfolio_url: Optional[str] = Form(None),
     cover_letter: Optional[str] = Form(None),
+    background_tasks: BackgroundTasks = BackgroundTasks(),
     db: Session = Depends(get_db),
 ) -> PublicApplicationResponse:
     """
@@ -360,6 +362,9 @@ async def submit_public_application(
             file_type = file_ext
             file_size_bytes = file_size
 
+        # Extract text immediately from uploaded bytes for fast AI screening
+        extracted_raw_text = extract_text_from_bytes(content, file_ext)
+
         # Create ResumeAnalysis record
         analysis = ResumeAnalysis(
             candidate_id=candidate.id,
@@ -367,7 +372,8 @@ async def submit_public_application(
             storage_path=storage_path,
             file_type=file_type,
             file_size_bytes=file_size_bytes,
-            parsing_status="UPLOADED",
+            raw_text=extracted_raw_text or None,
+            parsing_status="COMPLETED" if extracted_raw_text else "UPLOADED",
             extracted_skills=parsed_skills,
             experience_years=years_of_experience,
         )
@@ -382,10 +388,14 @@ async def submit_public_application(
             stage="APPLIED",
             reference_number=ref_number,
             cover_letter=cover_letter.strip() if cover_letter else None,
+            skill_gap_analysis={"screening_status": "PENDING"},
         )
         db.add(application)
         db.commit()
         db.refresh(application)
+
+        # Trigger automated AI resume screening in background (non-blocking)
+        background_tasks.add_task(screen_application_by_id, application.id)
 
         logger.info(
             f"Public application submitted: ID={application.id}, Ref={ref_number}, "
