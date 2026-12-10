@@ -16,7 +16,7 @@ import {
   XCircle,
   Play,
 } from 'lucide-react';
-import { aiScreeningAPI, apiClient, hrPortalAPI } from '../../services/api';
+import { aiScreeningAPI, apiClient, hrPortalAPI, jobsAPI } from '../../services/api';
 import { AlertBanner } from '../../components/common/AlertBanner';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 
@@ -109,6 +109,89 @@ export const AIScreeningPage: React.FC = () => {
       setJobSummaries(sumRes.jobs);
       setItems(listRes.items);
     } catch (err: any) {
+      // Fallback: if /api/ai-screening/* is not yet deployed (404), load directly from /api/hr/applications & /api/jobs
+      const status = err?.response?.status;
+      if (status === 404 || err?.parsedMessage === 'Not Found') {
+        try {
+          const [appsRes, jobsRes] = await Promise.all([
+            hrPortalAPI.listApplications({ page_size: 100 }),
+            jobsAPI.list({ page_size: 100 }),
+          ]);
+          const allApps = appsRes.items || [];
+          const allJobs = jobsRes.items || [];
+
+          const mapped: ScreeningItem[] = allApps.map((a: any) => ({
+            application_id: a.id,
+            reference_number: a.reference_number || `APP-${a.id}`,
+            candidate_id: a.candidate_id,
+            candidate_name: a.candidate_name || 'Candidate',
+            candidate_email: a.candidate_email || '',
+            years_of_experience: a.years_of_experience ?? 0,
+            education_level: a.education_level || '',
+            job_id: a.job_id,
+            job_title: a.job_title || 'Job Requisition',
+            department: a.department || '',
+            stage: a.stage || 'APPLIED',
+            human_decision: a.human_decision,
+            match_score: a.match_score ?? null,
+            ai_recommendation: a.ai_recommendation || 'Pending AI Screening',
+            screening_status: a.match_score !== null && a.match_score !== undefined ? 'COMPLETED' : 'PENDING',
+            matching_skills: a.skill_gap_analysis?.matching_skills || [],
+            transferable_skills: a.skill_gap_analysis?.transferable_skills || [],
+            missing_skills: a.skill_gap_analysis?.missing_skills || [],
+            previous_job_title: a.skill_gap_analysis?.previous_job_title || '',
+            responsibility_compatibility: a.skill_gap_analysis?.responsibility_compatibility || '',
+            skills_analysis: a.skill_gap_analysis?.skills_analysis || '',
+            experience_analysis: a.skill_gap_analysis?.experience_analysis || '',
+            education_analysis: a.skill_gap_analysis?.education_analysis || '',
+            relevant_projects: a.skill_gap_analysis?.relevant_projects || [],
+            strengths: a.skill_gap_analysis?.strengths || [],
+            missing_requirements: a.skill_gap_analysis?.missing_requirements || [],
+            reason_for_recommendation: a.match_rationale || '',
+            resume_id: a.resume_id || null,
+            resume_file_name: a.resume_file_name || null,
+            applied_at: a.created_at || null,
+          }));
+
+          const filtered = mapped.filter((m) => {
+            if (selectedJobId !== 'ALL' && m.job_id !== Number(selectedJobId)) return false;
+            if (selectedStage !== 'ALL' && m.stage !== selectedStage) return false;
+            if (searchQuery.trim()) {
+              const q = searchQuery.trim().toLowerCase();
+              if (!m.candidate_name.toLowerCase().includes(q) && !m.candidate_email.toLowerCase().includes(q) && !m.job_title.toLowerCase().includes(q)) return false;
+            }
+            return true;
+          });
+
+          const completed = mapped.filter((m) => m.screening_status === 'COMPLETED');
+          setTotals({
+            total_applications: mapped.length,
+            screening_completed: completed.length,
+            screening_pending: mapped.length - completed.length,
+            strong_matches: completed.filter((m) => (m.match_score || 0) >= 85).length,
+            good_matches: completed.filter((m) => (m.match_score || 0) >= 70 && (m.match_score || 0) < 85).length,
+            needs_review: completed.filter((m) => (m.match_score || 0) >= 50 && (m.match_score || 0) < 70).length,
+          });
+          setJobSummaries(
+            allJobs.map((j: any) => ({
+              job_id: j.id,
+              job_title: j.title,
+              department: j.department,
+              status: j.status,
+              total_applications: mapped.filter((m) => m.job_id === j.id).length,
+              screening_completed: completed.filter((m) => m.job_id === j.id).length,
+              screening_pending: mapped.filter((m) => m.job_id === j.id && m.screening_status !== 'COMPLETED').length,
+              strong_matches: 0,
+              good_matches: 0,
+              needs_review: 0,
+            }))
+          );
+          setItems(filtered);
+          return;
+        } catch {
+          // fall through to error
+        }
+      }
       setError(err?.parsedMessage || 'Failed to load AI screening results.');
     } finally {
       setLoading(false);
@@ -217,13 +300,35 @@ export const AIScreeningPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={fetchAll}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Results</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={async () => {
+              setBatchLoading(true);
+              setError(null);
+              try {
+                const res = await aiScreeningAPI.screenAllPending(false);
+                setSuccessMsg(res.message || 'Queued screening for all pending applications.');
+                setTimeout(fetchAll, 1500);
+              } catch (err: any) {
+                setError(err?.parsedMessage || 'Backend AI screening endpoint is not deployed yet.');
+              } finally {
+                setBatchLoading(false);
+              }
+            }}
+            disabled={batchLoading}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 rounded-lg transition-colors cursor-pointer"
+          >
+            <Play className="w-4 h-4" />
+            <span>{batchLoading ? 'Screening...' : 'Screen All Pending'}</span>
+          </button>
+          <button
+            onClick={fetchAll}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh Results</span>
+          </button>
+        </div>
       </div>
 
       {error && <AlertBanner type="error" message={error} onClose={() => setError(null)} />}

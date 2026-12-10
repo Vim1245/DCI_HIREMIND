@@ -624,4 +624,11 @@ export const aiScreeningAPI = {
     });
     return response.data;
   },
+
+  screenAllPending: async (retryFailed = false) => {
+    const response = await apiClient.post('/api/ai-screening/screen-all', null, {
+      params: { retry_failed: retryFailed },
+    });
+    return response.data;
+  },
 };

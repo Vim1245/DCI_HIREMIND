@@ -225,3 +225,29 @@ async def trigger_job_batch_screening(
         "queued_count": queued,
         "message": f"Queued AI screening for {queued} application(s) in '{job.title}'.",
     }
+
+
+@router.post("/screen-all", summary="Backfill screen all pending or failed applications across all jobs")
+async def trigger_all_pending_screening(
+    background_tasks: BackgroundTasks,
+    retry_failed: bool = Query(False, description="Also retry applications with FAILED status"),
+    current_user: AuthenticatedUser = Depends(require_recruiter),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Queues background AI screening for all unscreened (or failed) applications."""
+    apps = db.query(Application).all()
+    queued = 0
+    for app in apps:
+        gap = app.skill_gap_analysis or {}
+        st = gap.get("screening_status")
+        is_completed = st == "COMPLETED" and app.match_score is not None
+        is_failed = st == "FAILED"
+        if not is_completed and (not is_failed or retry_failed):
+            background_tasks.add_task(screen_application_by_id, app.id, None, retry_failed)
+            queued += 1
+
+    return {
+        "success": True,
+        "queued_count": queued,
+        "message": f"Queued AI screening for {queued} pending application(s).",
+    }
