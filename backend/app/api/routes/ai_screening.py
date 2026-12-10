@@ -98,6 +98,7 @@ async def get_screening_summary(
 async def get_screening_results(
     job_id: Optional[int] = Query(None, description="Filter by job ID"),
     recommendation: Optional[str] = Query(None, description="Filter by AI recommendation tier"),
+    stage: Optional[str] = Query(None, description="Filter by application stage (SHORTLISTED, AI_RECOMMENDED, NEEDS_REVIEW, NOT_RECOMMENDED)"),
     search: Optional[str] = Query(None, description="Search candidate name or email"),
     current_user: AuthenticatedUser = Depends(require_recruiter),
     db: Session = Depends(get_db),
@@ -112,6 +113,8 @@ async def get_screening_results(
     )
     if job_id is not None:
         query = query.filter(Application.job_id == job_id)
+    if stage and stage != "ALL":
+        query = query.filter(Application.stage == stage)
 
     apps = query.order_by(Application.match_score.desc().nullslast(), Application.created_at.desc()).all()
 

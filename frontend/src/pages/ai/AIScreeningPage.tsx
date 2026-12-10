@@ -81,6 +81,7 @@ export const AIScreeningPage: React.FC = () => {
 
   const [selectedJobId, setSelectedJobId] = useState<string>('ALL');
   const [selectedTier, setSelectedTier] = useState<string>('ALL');
+  const [selectedStage, setSelectedStage] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [screeningId, setScreeningId] = useState<number | null>(null);
   const [batchLoading, setBatchLoading] = useState(false);
@@ -97,6 +98,7 @@ export const AIScreeningPage: React.FC = () => {
         aiScreeningAPI.getResults({
           job_id: selectedJobId !== 'ALL' ? Number(selectedJobId) : undefined,
           recommendation: selectedTier !== 'ALL' ? selectedTier : undefined,
+          stage: selectedStage !== 'ALL' ? selectedStage : undefined,
           search: searchQuery.trim() || undefined,
         }),
       ]);
@@ -112,7 +114,7 @@ export const AIScreeningPage: React.FC = () => {
 
   useEffect(() => {
     fetchAll();
-  }, [selectedJobId, selectedTier]);
+  }, [selectedJobId, selectedTier, selectedStage]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,6 +252,29 @@ export const AIScreeningPage: React.FC = () => {
           <p className="text-xs font-semibold text-slate-500 uppercase">Needs Review</p>
           <p className="text-2xl font-bold text-slate-700 mt-1">{totals.needs_review}</p>
         </div>
+      </div>
+
+      {/* Stage Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'ALL', label: 'All Candidates' },
+          { key: 'SHORTLISTED', label: 'AI Shortlisted' },
+          { key: 'AI_RECOMMENDED', label: 'AI Recommended' },
+          { key: 'NEEDS_REVIEW', label: 'Needs Review' },
+          { key: 'NOT_RECOMMENDED', label: 'Not Recommended' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setSelectedStage(tab.key)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+              selectedStage === tab.key
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Filters & Search */}

@@ -37,6 +37,17 @@ def classify_match_score(score: float) -> str:
     return "Low Match – Not Recommended"
 
 
+def determine_auto_stage(score: float) -> str:
+    """Determine automatic application stage based on AI match score."""
+    if score >= 85:
+        return "SHORTLISTED"
+    if score >= 70:
+        return "AI_RECOMMENDED"
+    if score >= 50:
+        return "NEEDS_REVIEW"
+    return "NOT_RECOMMENDED"
+
+
 def extract_text_from_bytes(file_bytes: bytes, file_ext: str) -> str:
     """Extract readable text from PDF, DOCX, or DOC/text bytes."""
     ext = (file_ext or "").lower().lstrip(".")
@@ -263,6 +274,10 @@ def screen_application_by_id(
         application.match_score = result["match_score"]
         application.ai_recommendation = result["ai_recommendation"]
         application.match_rationale = result.get("reason_for_recommendation", "")
+
+        # Automatically update application stage based on score (unless human decision already recorded)
+        if not application.human_decision:
+            application.stage = determine_auto_stage(result["match_score"])
         application.skill_gap_analysis = {
             "screening_status": "COMPLETED",
             "screened_at": datetime.now(timezone.utc).isoformat(),
